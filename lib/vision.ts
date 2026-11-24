@@ -26,3 +26,17 @@ export async function decodeQr(file: File): Promise<string | null> {
 }
 // Un texte lu dans une image est exploitable seulement s'il contient de vrais mots (sinon c'est du charabia, par exemple un QR code lu comme du texte).
 export function realText(t: string): boolean { const w = (t.match(/\p{L}{3,}/gu) || []).filter((x) => /[aeiouyàâéèêëîïôùûü]/i.test(x)); return w.length >= 4 && w.join("").length >= 20; }
+
+// Lecture avec la position de chaque mot (pour savoir où écrire sur le document).
+export interface OcrWord { t: string; x0: number; y0: number; x1: number; y1: number; }
+export async function ocrLines(img: Blob, onProgress?: (p: number) => void): Promise<{ text: string; lines: OcrWord[][] }> {
+  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+  const T = (window as any).Tesseract; if (!T) throw new Error("load");
+  const w = await T.createWorker("fra+eng", 1, { logger: (m: any) => { if (m.status === "recognizing text" && onProgress) onProgress(m.progress || 0); } });
+  try {
+    const { data } = await w.recognize(img, {}, { text: true, blocks: true });
+    const raw: any[] = data.lines?.length ? data.lines : (data.blocks || []).flatMap((b: any) => (b.paragraphs || []).flatMap((p: any) => p.lines || []));
+    const lines = raw.map((l: any) => (l.words || []).filter((x: any) => (x.text || "").trim()).map((x: any) => ({ t: x.text, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }))).filter((l: OcrWord[]) => l.length);
+    return { text: String(data.text || "").trim(), lines };
+  } finally { try { await w.terminate(); } catch {} }
+}

@@ -14,6 +14,7 @@ import { contactsSupported, pickContacts } from "@/lib/contacts";
 import { platformOf } from "@/lib/platforms";
 import { analyzeNumber, NumResult } from "@/lib/numbers";
 import { withBlocked } from "@/lib/senders";
+import { wipeSecure } from "@/lib/secure";
 import { askNotif, askMic, notifState, alertDanger, clearBobbyNotifications, PermState } from "@/lib/perm";
 import { NAV, usePhone, Bobby, Gauge, Badge, Report, Title, Toggle, Busy, speak, stopSpeak, Mic, listen, ERR } from "./ui";
 import { LEGAL } from "@/lib/legal";
@@ -212,7 +213,7 @@ function ContactSheet({ contacts, home, blocked, onClose, onRemove, onAdd }: { c
           <button type="button" className="btn" onClick={() => setOpen(isOpen ? "" : key)}>{isOpen ? t("Fermer") : t("Vérifier")}</button></div>
         {isOpen && <div className="mt-4 space-y-3">{c.t.map((x) => { const r = analyzeNumber(x, home, blocked); return (<div key={x} className="rounded-2xl p-4 space-y-2" style={{ background: "var(--soft)" }}><p className="font-semibold text-base" dir="ltr">{x}</p>
           <p className="text-base">✅ {t("Ce numéro est dans vos contacts")} : <span dir="auto">{c.n}</span></p>
-          {r.ok ? <><p className="text-base">{t("Pays")} : {t(r.country)}</p><p className="text-base">{t("Type")} : {t(r.kind)}</p><p className="text-sm text-mute">{t("Si quelqu'un se fait passer pour ce contact, raccrochez et rappelez-le sur son numéro habituel.")}</p></> : <p className="text-base">{t(r.err)}</p>}</div>); })}
+          {r.ok ? <><p className="text-base">{t("Pays")} : {t(r.country)}</p><p className="text-base">{t("Type")} : {t(r.kind)}</p><p className="text-sm text-mute">{t("Si quelqu'un se fait passer pour ce contact, raccrochez et rappelez-le sur son numéro habituel.")}</p></> : <p className="text-base">{t("err" in r ? r.err : "")}</p>}</div>); })}
           <button type="button" className="btn2" onClick={() => { onRemove(i); setOpen(""); }}>{t("Retirer ce contact")}</button></div>}</li>); })}</ul></div>);
 }
 
@@ -223,7 +224,7 @@ export function CallsV() {
   const HEAD: Record<string, string> = { safe: "✅ Ce numéro semble correct.", careful: "⚠️ Numéro inconnu : soyez prudent avant de répondre.", suspicious: "⚠️ Ce numéro est suspect. Ne le rappelez pas.", danger: "🔴 Ce numéro est dangereux. Ne répondez pas." };
   const check = (v = num) => {
     setNum(v); setKc(""); setNr(null); setNe(""); const x = analyzeNumber(v, home, blocked); const k = x.ok ? contacts.find((c) => c.t.some((tt) => { const y = analyzeNumber(tt, home); return y.ok && y.e164 === x.e164; })) : undefined; if (k) { setKc(k.n); return; }
-     if (!x.ok) { setNe(x.err); return; }
+     if (!x.ok) { setNe("err" in x ? x.err : ""); return; }
     setNr(x); scan("call", v, { score: x.score, level: x.level, reasons: x.reasons, tips: x.tips });
   };
   const mark = () => { if (!nr) return; setBlocked([nr.e164, ...blocked.filter((b) => b !== nr.e164)]); report("Numéros|" + nr.e164); bump(true); notify("Numéro marqué comme dangereux. Bobby vous le dira à chaque vérification."); setNr(analyzeNumber(nr.e164, home, [nr.e164, ...blocked]) as NumResult); };
@@ -366,7 +367,7 @@ export function SettingsV() {
   const Row = ({ l, children }: { l: string; children: React.ReactNode }) => <div className="flex items-center justify-between gap-4 py-4 border-b last:border-0" style={{ borderColor: "var(--bd)" }}><span>{t(l)}</span>{children}</div>;
   const CATS: [string, string, string][] = [["lang", "🌍", "Langue et pays"], ["voice", "🔊", "Voix de Bobby"], ["notif", "🔔", "Notifications et autorisations"], ["look", "🎨", "Apparence"], ["sec", "🛡️", "Sécurité"], ["data", "🔒", "Mes données et confidentialité"], ["legal", "⚖️", "Informations légales"], ["about", "ℹ️", "À propos"]];
   const DESCS: Record<string, string> = { lang: "Langue de l'application, pays pour les sources officielles", voice: "Parler ou non, voix, vitesse, tonalité", notif: "Alertes, mode fantôme, micro, localisation", look: "Thème clair ou sombre", sec: "Niveau de vigilance de Bobby", data: "Historique, contacts, supprimer mes données", legal: "Conditions d'utilisation, responsabilité, données", about: "Version et limites de Bobby" };
-  const wipe = async () => { try { localStorage.clear(); sessionStorage.clear(); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); const rs = await navigator.serviceWorker?.getRegistrations?.(); rs?.forEach((r) => r.unregister()); await clearBobbyNotifications(); } catch {} location.href = "/"; };
+  const wipe = async () => { try { await wipeSecure(); localStorage.clear(); sessionStorage.clear(); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); const rs = await navigator.serviceWorker?.getRegistrations?.(); rs?.forEach((r) => r.unregister()); await clearBobbyNotifications(); } catch {} location.href = "/"; };
   const body = (c: string) => {
     if (c === "lang") return (<div className="card px-5 md:px-6"><Row l="Langue"><select className="inp max-w-[220px]" aria-label={t("Langue")} value={s.lang} onChange={(e) => set({ lang: e.target.value })}>{Object.keys(LANGS).map((l) => <option key={l} value={l}>{l}</option>)}</select></Row><Row l="Mon pays (pour les sources officielles)"><CountryPick /></Row></div>);
     if (c === "voice") return (<div className="card px-5 md:px-6"><Row l="Bobby parle sur tous les écrans"><Toggle label={t("Bobby parle sur tous les écrans")} on={s.voice !== false} f={() => { set({ voice: s.voice === false }); if (s.voice !== false) stopSpeak(); }} /></Row>

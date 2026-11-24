@@ -132,7 +132,9 @@ async function flush() {
   await Promise.all(jobs); useTv.setState((x) => ({ v: x.v + 1 }));
 }
 const enqueue = (l: string, s: string) => { const k = key(l, s); if (queue.has(k)) return; const f = failedAt.get(k); if (f && Date.now() - f < 60000) return; queue.set(k, { l, s }); if (!timer) timer = setTimeout(flush, 40); };
-const worth = (s: string) => /\p{L}/u.test(s);
+// Un texte contenant une adresse e-mail, un lien ou un nom de domaine n'est jamais envoyé au service de traduction (vie privée).
+const PRIVATE = /[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/|www\.|\b[a-z0-9-]+\.(fr|com|net|org|xyz|top|io|eu|gouv|info|shop|be|ch|de|es|it|uk)\b/i;
+const worth = (s: string) => /\p{L}/u.test(s) && !PRIVATE.test(s);
 
 export function translate(l: string, s: string): Promise<string> {
   const code = LANGS[l]?.code; if (!s || !s.trim() || !code || code === "fr" || !worth(s)) return Promise.resolve(s);

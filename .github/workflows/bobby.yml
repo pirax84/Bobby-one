@@ -1,0 +1,25 @@
+name: Bobby One (vérification)
+# Vérifie Bobby One à chaque modification : code sans erreur, tests réussis, site qui se construit.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["nidami/**", "android/**", "android-cercle/**"]
+  pull_request:
+    paths-ignore: ["nidami/**", "android/**", "android-cercle/**"]
+permissions:
+  contents: read
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Vérification du code
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Construction du site
+        run: npm run build
