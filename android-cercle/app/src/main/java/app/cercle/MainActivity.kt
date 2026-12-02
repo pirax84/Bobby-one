@@ -66,6 +66,8 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
                 if (ours(u)) return false
+                // Lien « tel: » : ouvre l'appli Téléphone avec le numéro (la personne appuie elle-même sur Appeler).
+                if (u.scheme == "tel") { dialNumber(u.schemeSpecificPart ?: ""); return true }
                 if (u.scheme == "https" || u.scheme == "http") { try { startActivity(Intent(this@MainActivity, LinkActivity::class.java).putExtra("url", u.toString())) } catch (e: Exception) { } }
                 return true
             }
@@ -129,6 +131,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setUnread(n: Int) { BubbleService.setUnread(this@MainActivity, n) }
         /** La veille de secours tourne-t-elle encore (Firebase pas encore confirmé) ? */
         @JavascriptInterface fun pushDirect(): Boolean = NotiifService.fcmOk(this@MainActivity)
+        /** Appel téléphone : ouvre l'appli Téléphone avec le numéro déjà écrit. */
+        @JavascriptInterface fun dial(number: String) { runOnUiThread { dialNumber(number) } }
         @JavascriptInterface fun appVersion(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
         /** Amis silencieux (aucune notification) et prioritaires, choisis dans l'application. */
         @JavascriptInterface fun setPrefs(mute: String, prio: String) {
@@ -203,6 +207,12 @@ class MainActivity : Activity() {
         if (requestCode == RC_FILE) {
             fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data)); fileCb = null
         }
+    }
+
+    private fun dialNumber(raw: String) {
+        val n = raw.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+        if (n.isEmpty()) return
+        try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n)))) } catch (e: Exception) { }
     }
 
     private fun applySecure(on: Boolean) {

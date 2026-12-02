@@ -7,7 +7,8 @@ import { LinkifiedText } from "./Links";
 import { createPortal } from "react-dom";
 import { useStore, actions, userOf, Msg, Conv } from "../lib/store";
 import { areFriends } from "../lib/engine";
-import { micText, Avatar, Ico, toast, ago, fileToDataUrl, useNow, EMOJIS, EmojiGrid, lp, ConfirmDel, Modal } from "./common";
+import { PhoneCallFor } from "./Phone";
+import { micText, Avatar, Ico, toast, ago, fileToDataUrl, useNow, EMOJIS, EmojiGrid, lp, ConfirmDel, Modal, GrowText, SendBig } from "./common";
 import { FxGrid } from "./FxBar";
 import { AudioWave } from "./AudioWave";
 import { MicBtn, Camera } from "./Recorder";
@@ -35,11 +36,14 @@ function OnceGuard({ conv, m }: { conv: string; m: Msg }) { const hidden = useCa
 /** Bouton « Appeler » : on choisit appel simple ou visio. L'appel simple demande le serveur (bientôt) ; la visio marche déjà par un lien. */
 export function CallButton({ convId }: { convId: string }) {
   const [open, setOpen] = useState(false);
+  // Conversation à deux : on propose aussi l'appel téléphone classique (numéro enregistré sur cet appareil).
+  const other = useStore((x) => { const c = x.convs.find((y) => y.id === convId); const ids = c ? c.memberIds.filter((m) => m !== x.me) : []; return !c?.groupId && ids.length === 1 ? userOf(x, ids[0]) : undefined; });
   const visio = () => { const a = new Uint8Array(9); crypto.getRandomValues(a); const room = t("Cercle") + Array.from(a, (x) => x.toString(36)).join(""); const url = "https://meet.jit.si/" + room; actions.send(convId, t("📹 Je lance une visio : {url}", { url }), 0); window.open(url, "_blank", "noopener"); toast(t("Visio lancée : le lien est envoyé dans la conversation."));  setOpen(false); };
   return <><button type="button" className="bi2" onClick={() => setOpen(true)} aria-label={t("Appeler")}><Ico n="phone" s={18} /></button>
     {open && createPortal(<Modal title={t("Appeler")} onClose={() => setOpen(false)}><div className="col" style={{ gap: 10 }}>
       <button className="btn bigbtn" onClick={() => { setOpen(false); if (convId.startsWith("sbc_")) { void startCall(convId.slice(4)).then((ok) => { if (!ok) toast("Appel impossible : autorise le micro, puis réessaie."); }); } else toast("L'appel vocal se fait avec un ami, pas dans un groupe."); }}><span className="grow"><b>{t("📞 Appel simple")}</b><small>{"Voix seulement · l'autre doit avoir NOTIIF ouvert"}</small></span></button>
-      <button className="btn bigbtn" onClick={() => { if (convId.startsWith("sbc_")) { setOpen(false); void startCall(convId.slice(4), true).then((ok) => { if (!ok) toast(t("Visio impossible : autorise la caméra et le micro, puis réessaie.")); }); } else visio(); }}><span className="grow"><b>{t("📹 Visio")}</b><small>{t("Voix et image · disponible")}</small></span></button></div></Modal>, document.body)}</>;
+      <button className="btn bigbtn" onClick={() => { if (convId.startsWith("sbc_")) { setOpen(false); void startCall(convId.slice(4), true).then((ok) => { if (!ok) toast(t("Visio impossible : autorise la caméra et le micro, puis réessaie.")); }); } else visio(); }}><span className="grow"><b>{t("📹 Visio")}</b><small>{t("Voix et image · disponible")}</small></span></button>
+      {other && <PhoneCallFor userId={other.id} name={other.name} onDone={() => setOpen(false)} />}</div></Modal>, document.body)}</>;
 }
 /** Je suis présent, occupé, pas là, ou je reviens plus tard. + mon message d'absence (5 s) et la réponse automatique. */
 const hm = (x: number) => new Date(x).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -134,13 +138,13 @@ export function Messages() {
     {cam && <Camera max={30} onClose={() => setCam(false)} onVideo={(u) => { actions.send(c.id, "", secs, null, undefined, null, once, false, u); soundEnd(); setCam(false); }} onPhoto={(u) => { actions.send(c.id, "", secs, u, undefined, null, once, !wm); soundEnd(); setCam(false); }} />}
     {emo && <div className="empanel"><div className="row" style={{ gap: 6, marginBottom: 8 }}><button type="button" className={"chip grow" + (emoTab === "e" ? " on" : "")} onClick={() => setEmoTab("e")}>{t("😀 Emojis")}</button><button type="button" className={"chip grow" + (emoTab === "f" ? " on" : "")} onClick={() => setEmoTab("f")}>{t("✨ Effets")}</button><button type="button" className="btn ghost sm" onClick={() => setEmo(false)} aria-label={t("Fermer les emojis")}>✕</button></div>
       {emoTab === "e" ? <EmojiGrid onPick={(e) => setTxt((tx) => tx + e)} /> : <FxGrid convId={c.id} onSent={() => setEmo(false)} />}</div>}
-    <form className="row" onSubmit={(e) => { e.preventDefault(); sendTxt(); }}>
+    <form className="row chatform" onSubmit={(e) => { e.preventDefault(); if (txt.trim()) sendTxt(); }}>
       <input ref={img} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f && c) { try { actions.send(c.id, "", secs, await fileToDataUrl(f, 800), undefined, null, once, !wm); } catch { toast(t("Image illisible.")); } } e.target.value = ""; }} />
       <button type="button" className={"btn ghost sm" + (opt ? " on" : "")} onClick={() => { setOpt(!opt); setDur(false); setEmo(false); }} aria-label={t("Pièces jointes")} aria-expanded={opt}>＋</button>
-      <div className="pillin grow"><button type="button" className={"pilleft" + (emo ? " on" : "")} onClick={() => { setEmo(!emo); setOpt(false); setDur(false); }} aria-label={t("Emojis et effets")} aria-expanded={emo}><Ico n="smile" s={20} /></button>
-        <input className="pillfield" placeholder={edit ? t("Modifier le message…") : t("Votre message…")} value={txt} onFocus={() => { setEmo(false); setOpt(false); setDur(false); }} onChange={(e) => { if (c) typingPing(c.id); if (!txt && e.target.value && !edit) { try { soundStart(); } catch { /* son ignoré */ } } setTxt(e.target.value); }} aria-label={t("Message")} />
+      <div className={"pillin grow" + (txt.length > 28 || txt.includes("\n") ? " multi" : "")}><button type="button" className={"pilleft" + (emo ? " on" : "")} onClick={() => { setEmo(!emo); setOpt(false); setDur(false); }} aria-label={t("Emojis et effets")} aria-expanded={emo}><Ico n="smile" s={20} /></button>
+        <GrowText className="pillfield" placeholder={edit ? t("Modifier le message…") : t("Votre message…")} value={txt} onFocus={() => { setEmo(false); setOpt(false); setDur(false); }} onChange={(v) => { if (c) typingPing(c.id); if (!txt && v && !edit) { try { soundStart(); } catch { /* son ignoré */ } } setTxt(v); }} onSend={sendTxt} label={t("Message")} />
         <button type="button" className="pilltag" onClick={() => { setDur(!dur); setOpt(false); setEmo(false); }} aria-label={t("Durée du message")} aria-expanded={dur}>{once ? t("Éphémère") : secs > 0 ? "⏱ " + (secs >= 60 ? secs / 60 + " min" : secs + " s") : t("Normal")}</button></div>
-      {txt.trim() ? <button className="btn micbtn" aria-label={t("Envoyer")}><Ico n="send" s={20} /></button> : <MicBtn max={600} onDone={(u) => actions.send(c.id, "", secs, null, undefined, u, once)} />}</form></div></>);
+      {txt.trim() ? <SendBig /> : <MicBtn max={600} onDone={(u) => actions.send(c.id, "", secs, null, undefined, u, once)} />}</form></div></>);
 }
 
 // ───────── Jeux : 12 jeux (cartes, plateau, mer) contre l'ordinateur ; Morpion aussi avec un ami

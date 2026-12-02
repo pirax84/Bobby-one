@@ -1,10 +1,11 @@
 import { usePeer, peerColor, PEER } from "../lib/peers";
-import { ReactNode, useEffect, useId, useState } from "react";
+import { ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useStore, type User } from "../lib/store";
 import { t, T, locale } from "../i18n";
 import { usePreviewAsk } from "./ChangePreview";
 
 const P: Record<string, string> = {
+  mobile: "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18h2",
   // Micro NOTIIF dessiné au trait (micro + ondes de chaque côté), pour les listes où toutes les icônes ont le même style.
   micw: "M12 4.5a2.3 2.3 0 0 1 2.3 2.3v3.9a2.3 2.3 0 0 1-4.6 0V6.8A2.3 2.3 0 0 1 12 4.5zM8.6 10.4a3.4 3.4 0 0 0 6.8 0M12 13.8v2.6M10 16.4h4M6 8.2c-.9 1.6-.9 3.6 0 5.2M18 8.2c.9 1.6.9 3.6 0 5.2M3.2 6.4c-1.6 2.8-1.6 6 0 8.8M20.8 6.4c1.6 2.8 1.6 6 0 8.8",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
@@ -194,4 +195,40 @@ export function IiMark({ size = 40 }: { size?: number }) {
 /** Pastille arrondie (forme du profil) qui contient un des 3 logos. */
 export function MkTile({ k, size = 56 }: { k: "n" | "o" | "ii"; size?: number }) {
   return <span className={"mk mk-" + k} style={{ width: size, height: size }}>{k === "n" ? <NMark size={size * 0.56} /> : k === "o" ? <OMark size={size * 0.74} /> : <IiMark size={size * 0.74} />}</span>;
+}
+
+/**
+ * Zone de saisie d'un message qui s'agrandit toute seule pendant qu'on écrit (comme les SMS) :
+ * on relit un long texte en une fois avant d'envoyer. Au-delà d'environ 40 % de l'écran visible,
+ * elle ne grandit plus et on fait défiler le texte à l'intérieur. Elle reste visible au-dessus du clavier.
+ * Ordinateur : Entrée envoie, Maj + Entrée va à la ligne. Téléphone : Entrée va à la ligne, on envoie avec le bouton.
+ */
+export function GrowText({ value, onChange, onSend, onFocus, placeholder, label, className = "", autoFocus }: { value: string; onChange: (v: string) => void; onSend: () => void; onFocus?: () => void; placeholder?: string; label: string; className?: string; autoFocus?: boolean }) {
+  const el = useRef<HTMLTextAreaElement>(null);
+  const fine = typeof matchMedia !== "undefined" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const fit = () => {
+    const a = el.current; if (!a) return;
+    const vh = (window.visualViewport?.height || innerHeight);
+    const max = Math.max(96, Math.round(vh * 0.4));
+    a.style.height = "auto"; const h = Math.min(a.scrollHeight, max); a.style.height = h + "px";
+    a.style.overflowY = a.scrollHeight > max ? "auto" : "hidden";
+  };
+  useLayoutEffect(fit, [value]);
+  // Clavier qui s'ouvre (ou fenêtre qui change) : on recalcule et on garde la zone de saisie bien visible.
+  useEffect(() => {
+    const vv = window.visualViewport; const keep = () => { fit(); if (document.activeElement === el.current) el.current?.scrollIntoView({ block: "nearest" }); };
+    vv?.addEventListener("resize", keep); addEventListener("resize", keep);
+    return () => { vv?.removeEventListener("resize", keep); removeEventListener("resize", keep); };
+  }, []);
+  return <textarea ref={el} rows={1} className={"growtext " + className} placeholder={placeholder} aria-label={label} value={value} autoFocus={autoFocus} enterKeyHint={fine ? "send" : "enter"}
+    onChange={(e) => onChange(e.target.value)}
+    onFocus={() => { onFocus?.(); document.documentElement.classList.add("writing"); setTimeout(() => el.current?.scrollIntoView({ block: "nearest" }), 350); }}
+    onBlur={() => document.documentElement.classList.remove("writing")}
+    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && fine && !e.nativeEvent.isComposing) { e.preventDefault(); if (value.trim()) onSend(); } }} />;
+}
+/** Gros bouton « Envoyer » : rond, bien contrasté, facile à toucher. */
+export function SendBig({ disabled, onClick }: { disabled?: boolean; onClick?: () => void }) {
+  // Style B validé : halo léger en permanence + petite onde qui part du bouton quand on touche (le message est parti).
+  const wave = (e: React.PointerEvent<HTMLButtonElement>) => { const b = e.currentTarget; b.classList.remove("wave"); void b.offsetWidth; b.classList.add("wave"); setTimeout(() => b.classList.remove("wave"), 650); };
+  return <button type={onClick ? "button" : "submit"} className="sendbig" disabled={disabled} onClick={onClick} onPointerDown={disabled ? undefined : wave} aria-label={t("Envoyer")} title={t("Envoyer")}><Ico n="send" s={26} /></button>;
 }

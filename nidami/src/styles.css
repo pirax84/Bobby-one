@@ -1408,3 +1408,51 @@ html:not(.zz) .topme svg{color:var(--icfg)!important}
 .authnote-b{width:100%;gap:8px;margin-top:6px}
 .authforgot{align-self:center;background:none;border:0;padding:6px 10px;font:inherit;font-weight:700;color:var(--brand2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .authforgot:hover{opacity:.8}
+
+/* Saisie des messages : zone qui grandit avec le texte + gros bouton Envoyer (conversation et bulle rapide) */
+.chatform{align-items:flex-end!important;gap:8px}
+.chatform .pillin{align-items:flex-end;border-radius:24px;padding-top:4px;padding-bottom:4px}
+.chatform .pilleft,.chatform .pilltag{margin-bottom:4px}
+.chatform .pilltag{margin-bottom:11px}
+textarea.growtext{display:block;resize:none;font:inherit;font-size:1.02rem;line-height:1.4;min-height:38px;max-height:40vh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;scrollbar-width:thin;overflow-y:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea.growtext.pillfield{padding:8px 4px;width:100%}
+.bform{align-items:flex-end}
+.bform textarea.growtext.inp{flex:1;min-width:0;border-radius:18px;padding:9px 12px}
+.sendbig{flex:none;width:54px;height:54px;min-width:54px;border-radius:50%;border:0;display:grid;place-items:center;padding:0;cursor:pointer;color:#fff;background:var(--grad);box-shadow:0 8px 20px -6px rgba(var(--brand-rgb),.75),inset 0 0 0 2px rgba(255,255,255,.25);transition:transform .12s,opacity .12s;touch-action:manipulation;position:relative}
+.sendbig::after{content:"";position:absolute;inset:-6px;border-radius:50%}
+.sendbig:active{transform:scale(.92)}
+.sendbig:focus-visible{outline:3px solid var(--brand2);outline-offset:3px}
+.sendbig:disabled{opacity:.45;cursor:default;box-shadow:none}
+.sendbig svg,html .sendbig svg{width:26px!important;height:26px!important;margin-left:2px;color:#fff!important;stroke:#fff!important;background:none!important;padding:0!important}
+.bform .sendbig{width:48px;height:48px;min-width:48px}
+/* Texte long : la zone de saisie prend toute la largeur, émojis et durée passent juste en dessous */
+.chatform .pillin.multi{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"t t t" "e . d";padding:6px 8px 4px;row-gap:2px}
+.chatform .pillin.multi>textarea{grid-area:t;padding:6px 6px 2px}
+.chatform .pillin.multi>.pilleft{grid-area:e;margin:0}
+.chatform .pillin.multi>.pilltag{grid-area:d;align-self:center;margin:0}
+/* Pendant qu'on écrit, la bulle flottante du micro s'efface pour ne pas cacher le texte */
+html.writing .voicefab{opacity:0;pointer-events:none;transition:opacity .2s}
+
+/* Page Appels : gros boutons ronds faciles à toucher, numéros bien lisibles */
+.callspage .card{padding:14px}
+.callrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.callrow:last-of-type{border-bottom:0}
+.callav{width:42px;height:42px;flex:none;border-radius:30%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--grad)}
+.callround{flex:none;width:54px;height:54px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;background:var(--grad);box-shadow:0 8px 20px -6px rgba(var(--brand-rgb),.75);cursor:pointer;touch-action:manipulation}
+.callround.sm{width:46px;height:46px}
+.callround:disabled{opacity:.4;box-shadow:none;cursor:default}
+.callround:active{transform:scale(.93)}
+.callround svg,html .callround svg{color:#fff!important;stroke:#fff!important;background:none!important;padding:0!important}
+.phoneinp{font-size:1.15rem;letter-spacing:.04em}
+.phonebig{font-size:1.7rem;font-weight:800;letter-spacing:.05em;padding:6px 0}
+.btn.callgo{width:100%;min-height:56px;font-size:1.1rem;gap:10px}
+.btn.callgo svg{color:#fff!important;stroke:#fff!important}
+.callrow .linkish{text-align:left}
+.callchip{display:inline-flex;align-items:center;gap:6px;font-weight:700;min-height:38px;padding:6px 14px}
+.callchip.ghosty{font-size:1.1rem;padding:6px 10px}
+.qrcall{background:#fff;border-radius:18px;padding:12px;line-height:0}
+/* Bouton Envoyer, style B : halo + onde au toucher (aux couleurs de l'appli, clair et sombre) */
+.sendbig:not(:disabled){box-shadow:0 0 0 7px rgba(var(--brand-rgb),.18),0 0 0 14px rgba(var(--brand-rgb),.08),0 8px 20px -6px rgba(var(--brand-rgb),.75)}
+.sendbig.wave::after{inset:0;border:3px solid rgba(var(--brand-rgb),.65);animation:sendwave .6s ease-out forwards;pointer-events:none}
+@keyframes sendwave{from{transform:scale(1);opacity:1}to{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sendbig.wave::after{animation:none;opacity:0}}
