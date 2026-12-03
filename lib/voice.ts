@@ -1,9 +1,11 @@
 import { useS } from "./store";
 import { translate, LANGS } from "./i18n";
+import { nSpeak, nStopSpeak } from "./native";
 const GOOD = /natural|neural|online|premium|enhanced|studio|wavenet/i;
 const MALE = /remy|rémy|claude|fabrice|gerard|jerome|thomas|paul|daniel|henri|antoine|jean|guy|david|mark|alex|jorge|diego|jan|stefan|conrad|male|homme|nicolas|oliver|arthur|reed/i;
 let audio: HTMLAudioElement | null = null; let noHq = false; let token = 0;
-export const stopSpeak = () => { token++; if (typeof window === "undefined") return; try { window.speechSynthesis?.cancel(); } catch {} if (audio) { try { audio.pause(); } catch {} audio = null; } };
+let appTimer: ReturnType<typeof setTimeout> | null = null;
+export const stopSpeak = () => { token++; if (typeof window === "undefined") return; if (appTimer) { clearTimeout(appTimer); appTimer = null; } if (isApp()) nStopSpeak(); try { window.speechSynthesis?.cancel(); } catch {} if (audio) { try { audio.pause(); } catch {} audio = null; } };
 export const speak = async (txt: string, lang: string, onend?: () => void) => {
   if (typeof window === "undefined") { onend?.(); return; }
   stopSpeak(); const my = token;
@@ -16,6 +18,12 @@ export const speak = async (txt: string, lang: string, onend?: () => void) => {
       if (my !== token) return;
       if (r.ok) { const a = new Audio(URL.createObjectURL(await r.blob())); audio = a; a.onended = () => onend?.(); try { await a.play(); return; } catch { audio = null; } } else noHq = true;
     } catch { noHq = true; }
+  }
+  // Dans l'application Android, le navigateur n'a pas de voix : on utilise la voix du téléphone.
+  if (isApp()) {
+    const st0 = useS.getState().settings; nSpeak(clean, LANGS[lang]?.tts || "fr-FR", st0.pitch ?? 0.75, st0.rate ?? 0.92);
+    if (onend) appTimer = setTimeout(() => { if (my === token) onend(); }, Math.max(1500, (clean.length * 75) / (st0.rate ?? 0.92)));
+    return;
   }
   if (!window.speechSynthesis) { onend?.(); return; }
   const tts = LANGS[lang]?.tts || "fr-FR"; const vv = await pickVoice(lang); if (my !== token) return;
