@@ -15,6 +15,7 @@ import { platformOf } from "@/lib/platforms";
 import { analyzeNumber, NumResult } from "@/lib/numbers";
 import { withBlocked } from "@/lib/senders";
 import { wipeSecure } from "@/lib/secure";
+import { VoiceTrials } from "./VoiceTrials";
 import { askNotif, askMic, notifState, alertDanger, clearBobbyNotifications, PermState } from "@/lib/perm";
 import { NAV, usePhone, Bobby, Gauge, Badge, Report, Title, Toggle, Busy, speak, stopSpeak, Mic, listen, ERR } from "./ui";
 import { LEGAL } from "@/lib/legal";
@@ -370,7 +371,7 @@ export function SettingsV() {
   const wipe = async () => { try { await wipeSecure(); localStorage.clear(); sessionStorage.clear(); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); const rs = await navigator.serviceWorker?.getRegistrations?.(); rs?.forEach((r) => r.unregister()); await clearBobbyNotifications(); } catch {} location.href = "/"; };
   const body = (c: string) => {
     if (c === "lang") return (<div className="card px-5 md:px-6"><Row l="Langue"><select className="inp max-w-[220px]" aria-label={t("Langue")} value={s.lang} onChange={(e) => set({ lang: e.target.value })}>{Object.keys(LANGS).map((l) => <option key={l} value={l}>{l}</option>)}</select></Row><Row l="Mon pays (pour les sources officielles)"><CountryPick /></Row></div>);
-    if (c === "voice") return (<div className="card px-5 md:px-6"><Row l="Bobby parle sur tous les écrans"><Toggle label={t("Bobby parle sur tous les écrans")} on={s.voice !== false} f={() => { set({ voice: s.voice === false }); if (s.voice !== false) stopSpeak(); }} /></Row>
+    if (c === "voice") return (<div className="card px-5 md:px-6"><VoiceTrials /><Row l="Bobby parle sur tous les écrans"><Toggle label={t("Bobby parle sur tous les écrans")} on={s.voice !== false} f={() => { set({ voice: s.voice === false }); if (s.voice !== false) stopSpeak(); }} /></Row>
       <VoiceBox />
       <VoiceSlider label="Vitesse de la voix" lo="Lent" hi="Rapide" min={0.6} max={1.4} value={s.rate ?? 0.92} on={(v) => set({ rate: v })} />
       <VoiceSlider label="Tonalité de la voix" lo="Grave" hi="Aiguë" min={0.5} max={1.3} value={s.pitch ?? 0.75} on={(v) => set({ pitch: v })} /></div>);
